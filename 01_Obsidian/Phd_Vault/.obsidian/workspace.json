@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "_templates/Project Note.md",
+                "file": "_HOME.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Project Note"
+              "title": "_HOME"
             }
           }
         ]
@@ -189,6 +189,10 @@
   },
   "active": "7ef3f55c9296f090",
   "lastOpenFiles": [
+    "20_Areas/_MOC_Areas.md",
+    "10_Projects/_MOC_Projects.md",
+    "_templates/Result.md",
+    "_templates/Project Note.md",
     "_templates/Paper Draft.md",
     "_templates/Method Note.md",
     "_templates/Meeting.md",
@@ -196,14 +200,13 @@
     "_templates/Experiment.md",
     "_templates/Daily.md",
     "_templates/Concept Note.md",
-    "_HOME.md",
+    "Box counting methode ou méthode comptage par boîtes.md",
+    "2026-10-27.md",
     "Sans titre 1.md",
-    "Sans titre.md",
+    "_HOME.md",
     "Pasted image 20261021161933.png",
     "_templates/Weekly Review.md",
-    "_templates/Project Note.md",
     "_templates/Thesis Chapter.md",
-    "_templates/Result.md",
     "90_Personal/_MOC_Personal.md",
     "Bienvenue.md"
   ]
