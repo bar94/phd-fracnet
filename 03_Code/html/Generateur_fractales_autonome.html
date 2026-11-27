@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Générateur de fractales</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<style>
+/* Mise en page : un atelier à deux étages. En haut, l'initiateur et le générateur côte à côte ;
+   au centre, la figure en construction ; en bas, les mesures qui changent à chaque génération. */
+:root {
+  --bg: #F4F8FA;
+  --surface: #FFFFFF;
+  --panel: #EAF1F5;
+  --ink: #0F2A3F;
+  --muted: #566774;
+  --line: #D0DCE3;
+  --accent: #1F7A8C;
+  --accent-ink: #0E5666;
+  --accent2: #E8743B;
+  --ghost: #B7C8D1;
+  --curve: #0F2A3F;
+  --on-accent: #FFFFFF;
+  --f-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B1822; --surface: #122635; --panel: #173040; --ink: #E7EFF4; --muted: #9DB4C0;
+    --line: #264252; --accent: #4FB3C6; --accent-ink: #7FD0DF; --accent2: #F08A57; --ghost: #36525F;
+    --curve: #E7EFF4; --on-accent: #08202A; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0B1822; --surface: #122635; --panel: #173040; --ink: #E7EFF4; --muted: #9DB4C0;
+  --line: #264252; --accent: #4FB3C6; --accent-ink: #7FD0DF; --accent2: #F08A57; --ghost: #36525F;
+  --curve: #E7EFF4; --on-accent: #08202A; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px; margin: 0;
+}
+main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-family: var(--f-display); font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.15; margin: 0; text-wrap: balance; }
+.sub { margin: 4px 0 0; color: var(--muted); max-width: 62ch; }
+.chips-wrap { display: flex; flex-direction: column; gap: 10px; }
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.group-label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; width: 100%; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.chip {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 14px; font-size: 15px;
+  display: inline-flex; gap: 8px; align-items: baseline;
+}
+.chip small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip[aria-pressed="true"] small { color: var(--on-accent); opacity: .85; }
+.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 10px; min-width: 0; }
+.panel h2 { margin: 0 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.panel h2 span { text-transform: none; letter-spacing: 0; font-weight: 400; font-variant-numeric: tabular-nums; }
+.panel canvas { width: 100%; height: 150px; display: block; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 16px; font-weight: 600; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.spacer { flex: 1 1 auto; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; padding: 8px 14px; background: transparent; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--accent-ink); font-weight: 700; }
+.toggle { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 6px; }
+.stage canvas { width: 100%; aspect-ratio: 16 / 10; max-height: 62vh; display: block; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-width: 0; }
+.stat dt { font-size: 13px; color: var(--muted); margin: 0; }
+.stat dd { margin: 2px 0 0; font-size: clamp(1.25rem, 3.6vw, 1.7rem); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat.hl dd { color: var(--accent-ink); }
+.caption { margin: 0; color: var(--muted); min-height: 1.5em; }
+.info { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
+.card { background: var(--panel); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.card h3 { margin: 0 0 6px; font-family: var(--f-display); font-size: 1.1rem; }
+.card p { margin: 0; max-width: 62ch; }
+.dim { font-family: var(--f-display); font-size: clamp(1.15rem, 3vw, 1.45rem); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dim-sub { color: var(--muted); margin-top: 4px; font-size: 14px; }
+@media (max-width: 700px) {
+  .stats { grid-template-columns: 1fr 1fr; }
+  .info { grid-template-columns: 1fr; }
+}
+@media (max-width: 460px) {
+  .panels { grid-template-columns: 1fr; }
+  .spacer { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Générateur de fractales</h1>
+    <p class="sub">Choisis un ensemble auto-similaire, puis applique le générateur génération après génération. Les mesures à droite de chaque étape se calculent en direct.</p>
+  </header>
+
+  <div class="chips-wrap" id="chips"></div>
+
+  <div class="panels">
+    <section class="panel" aria-label="Initiateur">
+      <h2>Initiateur <span id="initInfo"></span></h2>
+      <canvas id="cInit"></canvas>
+    </section>
+    <section class="panel" aria-label="Générateur">
+      <h2 id="genTitle">Générateur <span id="genInfo"></span></h2>
+      <canvas id="cGen"></canvas>
+    </section>
+  </div>
+
+  <div class="bar">
+    <button class="btn primary" id="bApply">▶ Appliquer le générateur</button>
+    <button class="btn" id="bPrev">Étape précédente</button>
+    <button class="btn" id="bReset">Réinitialiser</button>
+    <button class="btn" id="bPlay" aria-pressed="false">Lecture auto</button>
+    <span class="spacer"></span>
+    <span id="initBox" class="toggle" hidden>Initiateur :
+      <span class="seg" id="initSeg" role="group" aria-label="Choix de l'initiateur"></span>
+    </span>
+  </div>
+  <label class="toggle"><input type="checkbox" id="ghost" checked> Montrer la génération précédente en filigrane</label>
+
+  <div class="stage"><canvas id="cMain" role="img" aria-label="Figure construite"></canvas></div>
+
+  <dl class="stats" style="margin:0">
+    <div class="stat"><dt>Génération n</dt><dd id="sGen">0</dd></div>
+    <div class="stat"><dt id="tCount">Segments</dt><dd id="sCount">1</dd></div>
+    <div class="stat"><dt id="tSize">Taille δ</dt><dd id="sSize">1</dd></div>
+    <div class="stat hl"><dt id="tMeas">Longueur totale</dt><dd id="sMeas">1</dd></div>
+  </dl>
+  <p class="caption" id="caption" aria-live="polite"></p>
+
+  <div class="info">
+    <div class="card">
+      <h3>Dimension fractale</h3>
+      <div class="dim" id="dimLine"></div>
+      <div class="dim-sub" id="dimSub"></div>
+    </div>
+    <div class="card">
+      <h3 id="noteTitle">À remarquer</h3>
+      <p id="note"></p>
+    </div>
+  </div>
+</main>
+
+<script>
+(function () {
+  var H3 = Math.sqrt(3) / 2, S2 = Math.SQRT2;
+  var CAP = 260000;
+
+  function apex(r) { return [0.5, Math.sqrt(Math.max(r * r - 0.25, 0))]; }
+  function polyEdges(pts) {
+    var e = [];
+    for (var i = 0; i < pts.length - 1; i++) e.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 0]);
+    return e;
+  }
+  var SEG = [[0, 0, 1, 0, 0]];
+  var one = function () { return 1; };
+  var sweepSide = function (g, i) { return -(g % 2 === 1 ? 1 : -1) * (i % 2 === 0 ? 1 : -1); };
+  var dragonSide = function (g, i) { return g === 1 ? 1 : (i % 2 === 0 ? -1 : 1); };
+
+  function mgEdges(branches) {
+    var s = 1 / 3;
+    var E = [[0, 0, 1, 0, 0], [1, 0, 2, 0, 0], [2, 0, 3, 0, 0], [1, 0, 1, 1, 0], [1, 1, 2, 1, 0], [2, 1, 2, 0, 0]];
+    if (branches) E.push([1, 0, 1, -1, 1], [2, 0, 2, -1, 1]);
+    return E.map(function (e) { return [e[0] * s, e[1] * s, e[2] * s, e[3] * s, e[4]]; });
+  }
+
+  function mapsGrid(cells, n) { return cells.map(function (c) { return [1 / n, c[0] / n, c[1] / n]; }); }
+  var carpetCells = [];
+  for (var ci = 0; ci < 3; ci++) for (var cj = 0; cj < 3; cj++) if (!(ci === 1 && cj === 1)) carpetCells.push([ci, cj]);
+
+  var FR = [
+    { id: 'koch', name: 'Courbe de Koch', kind: 'curve', D: 'ln 4 / ln 3',
+      inits: [{ k: 'seg', l: 'Segment', e: SEG }, { k: 'tri', l: 'Triangle (flocon)', e: polyEdges([[0.5, H3], [1, 0], [0, 0], [0.5, H3]]) }],
+      gen: polyEdges([[0, 0], [1 / 3, 0], [0.5, H3 / 3], [2 / 3, 0], [1, 0]]), side: one, lab: '1/3', rfrac: [1, 3],
+      note: 'Chaque segment est remplacé par 4 segments trois fois plus petits, toujours posés du même côté. La longueur est multipliée par 4/3 à chaque génération et ne converge pas. Avec le triangle comme initiateur, on obtient le flocon.' },
+    { id: 'qk', name: 'Koch quadratique', kind: 'curve', D: 'ln 8 / ln 4',
+      inits: [{ k: 'seg', l: 'Segment', e: SEG }, { k: 'sq', l: 'Carré', e: polyEdges([[0, 1], [1, 1], [1, 0], [0, 0], [0, 1]]) }],
+      gen: polyEdges([[0, 0], [0.25, 0], [0.25, 0.25], [0.5, 0.25], [0.5, 0], [0.5, -0.25], [0.75, -0.25], [0.75, 0], [1, 0]]),
+      side: one, lab: '1/4', rfrac: [1, 4],
+      note: '8 morceaux de longueur 1/4 : D = ln 8 / ln 4 = 3/2. La longueur est multipliée par 2 à chaque génération. Avec le carré comme initiateur, la figure entière n’est pas auto-similaire : seul chaque côté l’est.' },
+    { id: 'sweep', name: 'Triangle sweep', kind: 'curve', D: 'ln 2 / ln(√2 / 0,99)', rot: true,
+      inits: [{ k: 'seg', l: 'Segment', e: SEG }],
+      gen: polyEdges([[0, 0], apex(0.99 / S2), [1, 0]]), side: sweepSide, lab: '0,99/√2',
+      note: 'Générateur à 2 morceaux de rapport 0,99/√2 (le 0,99 évite que les morceaux se recouvrent exactement). Le côté de pose alterne le long de la courbe, avec un départ inversé à chaque génération. D est proche de 2 : la courbe remplit presque un triangle rectangle isocèle.' },
+    { id: 'dragon', name: 'Dragon de Harter-Heighway', kind: 'curve', D: 'ln 2 / ln √2',
+      inits: [{ k: 'seg', l: 'Segment', e: SEG }],
+      gen: polyEdges([[0, 0], apex(1 / S2), [1, 0]]), side: dragonSide, lab: '1/√2',
+      note: 'Même générateur que Lévy (angle droit, r = 1/√2, D = 2), mais le côté de pose alterne le long de la courbe : la courbe se replie sur elle-même au lieu de s’étaler.' },
+    { id: 'levy', name: 'Courbe de Lévy', kind: 'curve', D: 'ln 2 / ln √2',
+      inits: [{ k: 'seg', l: 'Segment', e: SEG }],
+      gen: polyEdges([[0, 0], apex(1 / S2), [1, 0]]), side: one, lab: '1/√2',
+      note: 'Générateur en angle droit posé toujours du même côté : D = 2 exactement, avec un contour très découpé. La seule différence avec le dragon est la règle de pose.' },
+    { id: 'sweepmod', name: 'Sweep modifié', kind: 'curve', D: 'Σ rᵢ^D = 1',
+      inits: [{ k: 'seg', l: 'Segment', e: SEG }],
+      gen: polyEdges([[0, 0], [0.8, 0.4], [1, 0]]), side: sweepSide, lab: ['2/√5', '1/√5'],
+      note: 'Deux morceaux inégaux (2/√5 et 1/√5). La formule ln N / ln(1/r) ne s’applique plus : on cherche D tel que (2/√5)^D + (1/√5)^D = 1, ce qui donne D = 2.' },
+    { id: 'mg', name: 'Mandelbrot-Given (avec branches)', kind: 'curve', D: 'ln 8 / ln 3',
+      inits: [{ k: 'seg', l: 'Segment', e: SEG }], gen: mgEdges(true), side: one, lab: null, rfrac: [1, 3], light: true,
+      note: 'Générateur de 8 arêtes de longueur 1/3 : une boucle et deux branches pendantes (bouts morts, en couleur claire). Schéma reconstitué, la position exacte des branches est à vérifier dans le livre. Modèle d’amas de percolation.' },
+    { id: 'mgs', name: 'Mandelbrot-Given (sans branches)', kind: 'curve', D: 'ln 6 / ln 3',
+      inits: [{ k: 'seg', l: 'Segment', e: SEG }], gen: mgEdges(false), side: one, lab: null, rfrac: [1, 3],
+      note: 'On retire les branches : il reste 6 arêtes et le squelette en boucles, D = ln 6 / ln 3. C’est la partie de l’amas qui porte le courant.' },
+    { id: 'cantor', name: 'Ensemble de Cantor', kind: 'ifs', base: 'interval', D: 'ln 2 / ln 3', rows: true,
+      maps: [[1 / 3, 0, 0], [1 / 3, 2 / 3, 0]], rfrac: [1, 3], dimE: 1, measName: 'Longueur restante',
+      note: 'On retire le tiers central de chaque intervalle, et chaque génération est dessinée sur sa propre ligne. D < 1 : il reste une poussière de points, de longueur (2/3)ⁿ qui tend vers 0.' },
+    { id: 'sier', name: 'Triangle de Sierpinski', kind: 'ifs', base: 'triangle', D: 'ln 3 / ln 2',
+      maps: [[0.5, 0, 0], [0.5, 0.5, 0], [0.5, 0.25, H3 / 2]], rfrac: [1, 2], dimE: 2, measName: 'Aire restante',
+      note: '3 copies réduites de moitié. L’aire restante est (3/4)ⁿ et tend vers 0, mais le contour garde une longueur infinie : D = 1,585 est entre 1 et 2.' },
+    { id: 'carpet', name: 'Tapis de Sierpinski', kind: 'ifs', base: 'square', D: 'ln 8 / ln 3',
+      maps: mapsGrid(carpetCells, 3), rfrac: [1, 3], dimE: 2, measName: 'Aire restante',
+      note: '8 copies au tiers, on retire le carré central. L’aire restante est (8/9)ⁿ. D = 1,893 est proche de 2 : le tapis ressemble presque à une surface.' },
+    { id: 'vicsek', name: 'Croix de Vicsek', kind: 'ifs', base: 'square', D: 'ln 5 / ln 3',
+      maps: mapsGrid([[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], 3), rfrac: [1, 3], dimE: 2, measName: 'Aire restante',
+      note: '5 copies au tiers, disposées en croix. L’aire restante est (5/9)ⁿ, D = 1,465. Les modèles urbains de Frankhauser utilisent des générateurs de ce type.' }
+  ];
+
+  var GROUPS = [
+    { t: 'Courbes : on remplace chaque segment par le générateur', kind: 'curve' },
+    { t: 'Ensembles : on remplace chaque pièce par des copies réduites', kind: 'ifs' }
+  ];
+
+  /* ---------- utilitaires ---------- */
+  function $(id) { return document.getElementById(id); }
+  function fr(x, d) { return x.toLocaleString('fr-FR', { maximumFractionDigits: d == null ? 3 : d, minimumFractionDigits: 0 }); }
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function solveD(rs) {
+    var lo = 0, hi = 4;
+    for (var i = 0; i < 80; i++) {
+      var mid = (lo + hi) / 2, s = 0;
+      for (var j = 0; j < rs.length; j++) s += Math.pow(rs[j], mid);
+      if (s > 1) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  function setup(c) {
+    var dpr = window.devicePixelRatio || 1, r = c.getBoundingClientRect();
+    var w = Math.max(10, Math.round(r.width)), h = Math.max(10, Math.round(r.height));
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    var ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  /* ---------- état ---------- */
+  var S = { fr: FR[0], init: 0, n: 0, levels: [], tr: [], max: 0, bbox: null, timer: null };
+  var cur = function () { return S.fr; };
+
+  function edgeArray(list) {
+    var a = new Float64Array(list.length * 5);
+    list.forEach(function (e, i) { a.set(e, i * 5); });
+    return a;
+  }
+  function curveLevel(g) {
+    while (S.levels.length <= g) {
+      var k = S.levels.length;
+      if (k === 0) { var E0 = cur().inits[S.init].e; S.levels.push({ E: edgeArray(E0), c: E0.length }); continue; }
+      var prev = S.levels[k - 1], G = cur().gen, m = G.length, side = cur().side;
+      var out = new Float64Array(prev.c * m * 5), o = 0, E = prev.E;
+      for (var i = 0; i < prev.c; i++) {
+        var ax = E[i * 5], ay = E[i * 5 + 1], dx = E[i * 5 + 2] - ax, dy = E[i * 5 + 3] - ay, fl = E[i * 5 + 4];
+        var s = side(k, i);
+        for (var j = 0; j < m; j++) {
+          var ge = G[j];
+          var p0 = ge[0], p1 = s * ge[1], q0 = ge[2], q1 = s * ge[3];
+          out[o++] = ax + dx * p0 - dy * p1; out[o++] = ay + dx * p1 + dy * p0;
+          out[o++] = ax + dx * q0 - dy * q1; out[o++] = ay + dx * q1 + dy * q0;
+          out[o++] = (fl || ge[4]) ? 1 : 0;
+        }
+      }
+      S.levels.push({ E: out, c: prev.c * m });
+    }
+    return S.levels[g];
+  }
+  function ifsLevel(g) {
+    var f = cur();
+    while (S.tr.length <= g) {
+      var k = S.tr.length;
+      if (k === 0) { S.tr.push({ t: new Float64Array([0, 0]), c: 1 }); continue; }
+      var prev = S.tr[k - 1], sp = Math.pow(f.maps[0][0], k - 1), m = f.maps.length;
+      var out = new Float64Array(prev.c * m * 2), o = 0;
+      for (var i = 0; i < prev.c; i++) for (var j = 0; j < m; j++) {
+        out[o++] = prev.t[i * 2] + sp * f.maps[j][1];
+        out[o++] = prev.t[i * 2 + 1] + sp * f.maps[j][2];
+      }
+      S.tr.push({ t: out, c: prev.c * m });
+    }
+    return S.tr[g];
+  }
+
+  function maxGen(f) {
+    if (f.kind === 'ifs') {
+      if (f.rows) return 9;
+      return Math.floor(Math.log(80000) / Math.log(f.maps.length));
+    }
+    var m = f.gen.length, c0 = f.inits[S.init].e.length;
+    return Math.floor(Math.log(CAP / c0) / Math.log(m));
+  }
+  function computeBBox() {
+    var f = cur();
+    if (f.kind === 'ifs') {
+      if (f.rows) { S.bbox = [0, -(S.max * 0.075 + 0.05), 1, 0.0]; return; }
+      S.bbox = [0, 0, 1, f.base === 'triangle' ? H3 : 1]; return;
+    }
+    var pg = 0, m = f.gen.length, c0 = f.inits[S.init].e.length;
+    while (pg < S.max && c0 * Math.pow(m, pg + 1) <= 60000) pg++;
+    var L = curveLevel(pg), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (var i = 0; i < L.c; i++) for (var k = 0; k < 4; k += 2) {
+      var x = L.E[i * 5 + k], y = L.E[i * 5 + k + 1];
+      if (f.rot) { x = -x; y = -y; }
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    S.bbox = [x0, y0, x1, y1];
+  }
+  function fit(bb, w, h, mx, my) {
+    var bw = Math.max(bb[2] - bb[0], 1e-9), bh = Math.max(bb[3] - bb[1], 1e-9);
+    var sc = Math.min((w - 2 * mx) / bw, (h - 2 * my) / bh);
+    var cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
+    return { sc: sc, X: function (x) { return (x - cx) * sc + w / 2; }, Y: function (y) { return h / 2 - (y - cy) * sc; } };
+  }
+
+  /* ---------- dessin principal ---------- */
+  function strokeEdges(ctx, L, T, rot, flag) {
+    ctx.beginPath();
+    for (var i = 0; i < L.c; i++) {
+      if ((L.E[i * 5 + 4] === 1) !== flag) continue;
+      var x0 = L.E[i * 5], y0 = L.E[i * 5 + 1], x1 = L.E[i * 5 + 2], y1 = L.E[i * 5 + 3];
+      if (rot) { x0 = -x0; y0 = -y0; x1 = -x1; y1 = -y1; }
+      ctx.moveTo(T.X(x0), T.Y(y0)); ctx.lineTo(T.X(x1), T.Y(y1));
+    }
+    ctx.stroke();
+  }
+  function drawMain() {
+    var f = cur(), u = setup($('cMain')), ctx = u.ctx, T = fit(S.bbox, u.w, u.h, 18, 18);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (f.kind === 'curve') {
+      var n = S.n, lw = Math.max(0.7, 3 - 0.3 * n);
+      if (n > 0 && $('ghost').checked) {
+        ctx.strokeStyle = css('--ghost'); ctx.lineWidth = lw + 2.2;
+        strokeEdges(ctx, curveLevel(n - 1), T, f.rot, false); strokeEdges(ctx, curveLevel(n - 1), T, f.rot, true);
+      }
+      var L = curveLevel(n);
+      ctx.lineWidth = lw;
+      if (f.light) { ctx.strokeStyle = css('--accent2'); strokeEdges(ctx, L, T, f.rot, true); }
+      ctx.strokeStyle = css('--curve'); strokeEdges(ctx, L, T, f.rot, false);
+      if (!f.light) strokeEdges(ctx, L, T, f.rot, true);
+    } else if (f.rows) {
+      ctx.fillStyle = css('--accent');
+      var bar = 0.045 * T.sc;
+      for (var g = 0; g <= S.n; g++) {
+        var tl = ifsLevel(g), s = Math.pow(f.maps[0][0], g), y = T.Y(-g * 0.075);
+        for (var i = 0; i < tl.c; i++) ctx.fillRect(T.X(tl.t[i * 2]), y - bar, Math.max(s * T.sc, 0.8), bar);
+      }
+    } else {
+      var lv = ifsLevel(S.n), sc = Math.pow(f.maps[0][0], S.n);
+      ctx.fillStyle = css('--accent');
+      if (f.base === 'square') {
+        var sz = sc * T.sc;
+        for (var a = 0; a < lv.c; a++) ctx.fillRect(T.X(lv.t[a * 2]), T.Y(lv.t[a * 2 + 1] + sc), sz + 0.35, sz + 0.35);
+      } else {
+        ctx.beginPath();
+        for (var b = 0; b < lv.c; b++) {
+          var tx = lv.t[b * 2], ty = lv.t[b * 2 + 1];
+          ctx.moveTo(T.X(tx), T.Y(ty)); ctx.lineTo(T.X(tx + sc), T.Y(ty)); ctx.lineTo(T.X(tx + sc / 2), T.Y(ty + sc * H3)); ctx.closePath();
+        }
+        ctx.fill();
+        ctx.strokeStyle = css('--accent'); ctx.lineWidth = 0.7; ctx.stroke();
+      }
+    }
+  }
+
+  /* ---------- panneaux initiateur / générateur ---------- */
+  function strokeList(ctx, list, T, color, lw) {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    list.forEach(function (e) { ctx.moveTo(T.X(e[0]), T.Y(e[1])); ctx.lineTo(T.X(e[2]), T.Y(e[3])); });
+    ctx.stroke();
+  }
+  function bboxOf(list) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    list.forEach(function (e) { [[e[0], e[1]], [e[2], e[3]]].forEach(function (p) {
+      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); });
+    return [x0, y0, x1, y1];
+  }
+  function shapeEdges(base) {
+    if (base === 'triangle') return polyEdges([[0, 0], [1, 0], [0.5, H3], [0, 0]]);
+    if (base === 'square') return polyEdges([[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]);
+    return [[0, 0, 1, 0, 0]];
+  }
+  function text(ctx, s, x, y, color, size, align) {
+    ctx.font = '600 ' + (size || 13) + 'px ' + css('--f-body'); ctx.fillStyle = color; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(s, x, y);
+  }
+  function drawPanels() {
+    var f = cur(), ui = setup($('cInit')), ug = setup($('cGen'));
+    var ink = css('--curve'), acc = css('--accent'), acc2 = css('--accent2'), mut = css('--muted'), gh = css('--ghost');
+    if (f.kind === 'curve') {
+      var ie = f.inits[S.init].e, T = fit(bboxOf(ie), ui.w, ui.h, 26, 26);
+      strokeList(ui.ctx, ie, T, acc, 3.5);
+      var L0 = ie.length;
+      $('initInfo').textContent = L0 + ' segment' + (L0 > 1 ? 's' : '') + ', longueur 1 chacun';
+      var G = f.gen, bb = bboxOf(G), T2 = fit(bb, ug.w, ug.h, 36, 34);
+      strokeList(ug.ctx, [[0, 0, 1, 0]], T2, gh, 1.2);
+      strokeList(ug.ctx, G.filter(function (e) { return !e[4]; }), T2, acc, 3.5);
+      strokeList(ug.ctx, G.filter(function (e) { return e[4]; }), T2, acc2, 3.5);
+      if (f.lab) {
+        var cx = 0, cy = 0;
+        G.forEach(function (e) { cx += e[0] + e[2]; cy += e[1] + e[3]; }); cx /= 2 * G.length; cy /= 2 * G.length;
+        G.forEach(function (e, i) {
+          var mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2, nx = -(e[3] - e[1]), ny = e[2] - e[0], nl = Math.hypot(nx, ny) || 1;
+          nx /= nl; ny /= nl;
+          if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny; }
+          var lab = Array.isArray(f.lab) ? f.lab[i] : f.lab;
+          text(ug.ctx, lab, T2.X(mx) + nx * 15, T2.Y(my) - ny * 15, mut, 12);
+        });
+      }
+      $('genInfo').textContent = 'N = ' + G.length + ' · ' + (f.rfrac ? 'r = ' + f.rfrac[0] + '/' + f.rfrac[1] : f.lab ? 'r = ' + (Array.isArray(f.lab) ? f.lab.join(' et ') : f.lab) : '');
+    } else {
+      var se = shapeEdges(f.base), bbI = f.base === 'interval' ? [0, -0.3, 1, 0.3] : bboxOf(se);
+      var T3 = fit(bbI, ui.w, ui.h, 30, 24);
+      strokeList(ui.ctx, se, T3, acc, f.base === 'interval' ? 6 : 3);
+      $('initInfo').textContent = '1 pièce : ' + (f.base === 'interval' ? 'intervalle' : f.base === 'triangle' ? 'triangle' : 'carré');
+      var T4 = fit(bbI, ug.w, ug.h, 30, 24), ctx = ug.ctx;
+      strokeList(ctx, se, T4, gh, 1.2);
+      ctx.fillStyle = acc; ctx.globalAlpha = 0.85;
+      f.maps.forEach(function (m) {
+        var r = m[0], tx = m[1], ty = m[2];
+        if (f.base === 'triangle') { ctx.beginPath(); ctx.moveTo(T4.X(tx), T4.Y(ty)); ctx.lineTo(T4.X(tx + r), T4.Y(ty)); ctx.lineTo(T4.X(tx + r / 2), T4.Y(ty + r * H3)); ctx.closePath(); ctx.fill(); }
+        else if (f.base === 'square') ctx.fillRect(T4.X(tx) + 0.5, T4.Y(ty + r) + 0.5, r * T4.sc - 1, r * T4.sc - 1);
+        else ctx.fillRect(T4.X(tx), T4.Y(0) - 6, r * T4.sc, 12);
+      });
+      ctx.globalAlpha = 1;
+      $('genInfo').textContent = 'N = ' + f.maps.length + ' copies · r = ' + f.rfrac[0] + '/' + f.rfrac[1];
+    }
+  }
+
+  /* ---------- mesures ---------- */
+  function updateStats() {
+    var f = cur(), n = S.n, rs, N, count, size, meas, sumR;
+    if (f.kind === 'curve') {
+      rs = f.gen.map(function (e) { return Math.hypot(e[2] - e[0], e[3] - e[1]); });
+      N = f.gen.length; count = curveLevel(n).c;
+      sumR = rs.reduce(function (a, b) { return a + b; }, 0);
+      meas = Math.pow(sumR, n);
+      var rmax = Math.max.apply(null, rs);
+      size = f.rfrac && f.rfrac[0] === 1 ? '1/' + fr(Math.pow(f.rfrac[1], n), 0) : fr(Math.pow(rmax, n), 4);
+      $('tCount').textContent = 'Segments'; $('tSize').textContent = 'Taille δ du plus grand segment'; $('tMeas').textContent = 'Longueur (initiale = 1)';
+    } else {
+      rs = f.maps.map(function (m) { return m[0]; }); N = f.maps.length; count = ifsLevel(n).c;
+      size = '1/' + fr(Math.pow(f.rfrac[1], n), 0);
+      meas = Math.pow(N * Math.pow(f.maps[0][0], f.dimE), n);
+      $('tCount').textContent = 'Pièces'; $('tSize').textContent = 'Taille δ d’une pièce'; $('tMeas').textContent = f.measName;
+    }
+    $('sGen').textContent = n; $('sCount').textContent = fr(count, 0); $('sSize').textContent = size;
+    $('sMeas').textContent = meas >= 1000 ? fr(meas, 1) : fr(meas, 3);
+
+    var D = solveD(rs);
+    var eq = rs.every(function (r) { return Math.abs(r - rs[0]) < 1e-9; });
+    $('dimLine').textContent = eq ? 'D = ln N / ln(1/r) = ' + f.D + ' ≈ ' + fr(D, 4) : f.D + ' → D ≈ ' + fr(D, 4);
+    var topo = f.kind === 'ifs' ? (f.dimE === 1 ? 1 : 2) : 1;
+    $('dimSub').textContent = f.kind === 'curve'
+      ? 'Longueur multipliée par ' + fr(sumR, 3) + ' à chaque génération' + (sumR > 1 ? ' : elle diverge.' : '.')
+      : 'Mesure restante multipliée par ' + fr(N * Math.pow(f.maps[0][0], f.dimE), 3) + ' à chaque génération' + (f.dimE === 1 ? ' (dimension de l’ambiant : 1).' : ' (dimension de l’ambiant : 2).');
+    $('noteTitle').textContent = f.name;
+    $('note').textContent = f.note;
+
+    var cap;
+    if (n === 0) cap = 'Génération 0 : on ne dessine que l’initiateur.';
+    else if (f.kind === 'curve') cap = 'Génération ' + n + ' : chacun des ' + fr(curveLevel(n - 1).c, 0) + ' segments de la génération précédente est remplacé par le générateur (' + N + ' segments plus petits).';
+    else cap = 'Génération ' + n + ' : chacune des ' + fr(ifsLevel(n - 1).c, 0) + ' pièces est remplacée par ' + N + ' copies réduites.';
+    if (n >= S.max) cap += ' Maximum affiché.';
+    $('caption').textContent = cap;
+    $('bApply').disabled = n >= S.max; $('bPrev').disabled = n === 0; $('bReset').disabled = n === 0;
+    if (n >= S.max) stop();
+  }
+  function render() { drawMain(); drawPanels(); updateStats(); }
+
+  /* ---------- commandes ---------- */
+  function stop() { if (S.timer) { clearInterval(S.timer); S.timer = null; } $('bPlay').setAttribute('aria-pressed', 'false'); $('bPlay').textContent = 'Lecture auto'; }
+  function pick(id, initIdx) {
+    stop();
+    S.fr = FR.filter(function (x) { return x.id === id; })[0]; S.init = initIdx || 0; S.n = 0; S.levels = []; S.tr = [];
+    S.max = maxGen(S.fr); computeBBox();
+    document.querySelectorAll('.chip').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.id === id ? 'true' : 'false'); });
+    var f = S.fr, box = $('initBox'), seg = $('initSeg');
+    seg.innerHTML = '';
+    if (f.kind === 'curve' && f.inits.length > 1) {
+      box.hidden = false;
+      f.inits.forEach(function (it, i) {
+        var b = document.createElement('button'); b.textContent = it.l; b.setAttribute('aria-pressed', i === S.init ? 'true' : 'false');
+        b.addEventListener('click', function () { pick(f.id, i); });
+        seg.appendChild(b);
+      });
+    } else box.hidden = true;
+    render();
+  }
+  function step(d) {
+    var n = S.n + d;
+    if (n < 0 || n > S.max) return;
+    S.n = n; render();
+  }
+
+  GROUPS.forEach(function (g) {
+    var wrap = document.createElement('div'); wrap.className = 'group';
+    var lab = document.createElement('div'); lab.className = 'group-label'; lab.textContent = g.t; wrap.appendChild(lab);
+    FR.filter(function (f) { return f.kind === g.kind; }).forEach(function (f) {
+      var b = document.createElement('button'); b.className = 'chip'; b.dataset.id = f.id; b.setAttribute('aria-pressed', 'false');
+      var D = f.kind === 'curve' ? solveD(f.gen.map(function (e) { return Math.hypot(e[2] - e[0], e[3] - e[1]); })) : solveD(f.maps.map(function (m) { return m[0]; }));
+      b.innerHTML = '<span></span><small>D ≈ ' + fr(D, 3) + '</small>'; b.firstChild.textContent = f.name;
+      b.addEventListener('click', function () { pick(f.id, 0); });
+      wrap.appendChild(b);
+    });
+    $('chips').appendChild(wrap);
+  });
+
+  $('bApply').addEventListener('click', function () { step(1); });
+  $('bPrev').addEventListener('click', function () { step(-1); });
+  $('bReset').addEventListener('click', function () { stop(); S.n = 0; render(); });
+  $('ghost').addEventListener('change', drawMain);
+  $('bPlay').addEventListener('click', function () {
+    if (S.timer) { stop(); return; }
+    if (S.n >= S.max) { S.n = 0; render(); }
+    $('bPlay').setAttribute('aria-pressed', 'true'); $('bPlay').textContent = 'Pause';
+    S.timer = setInterval(function () { step(1); }, 1000);
+  });
+  window.addEventListener('resize', render);
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    (mq.addEventListener ? mq.addEventListener.bind(mq, 'change') : mq.addListener.bind(mq))(render);
+  }
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+
+  pick('koch', 0);
+  S.n = 2; render();
+})();
+</script>
+</body>
+</html>

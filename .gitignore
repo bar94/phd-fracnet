@@ -1,67 +1,86 @@
-###################################
-# WINDOWS
-###################################
-
+# Windows
 Thumbs.db
 desktop.ini
 
-###################################
-# OBSIDIAN
-###################################
-
-.obsidian/workspace.json
-.obsidian/workspace-mobile.json
-.trash/
-
-###################################
-# PYTHON
-###################################
-
+# Python / Jupyter
+.venv/
+.env
 __pycache__/
 *.pyc
 *.pyo
+.ipynb_checkpoints/
 
-######################*############
-# JUPYTER
-###########*#######################
+# Obsidian
+**/.obsidian/workspace*.json
+.trash/
 
-.ipynb_ch*ckpoints/
-
-#######################*###########
-# VS CODE
-############*######################
-
+# VS Code (garde-le si tes réglages restent personnels)
 .vscode/
 
-*##################################*# TEMP
-###########################*#######
-
+# Temporaires
 *.tmp
 *.temp
 *.bak
 *.log
-*##################################*
-# LATEX
-#########################*#########
 
+# LaTeX
 *.aux
 *.bbl
 *.blg
-*.fdb*latexmk
+*.fdb_latexmk
 *.fls
 *.out
 *.synctex.gz
-**toc
+*.toc
 
-#############################*#####
-# LARGE DATASETS
-###########*#######################
+# Données lourdes
+02_Research/Datasets/
+02_Research/Raw_Data/
+02_Research/Processed_Data/
 
-03_Resear*h/Raw_Data/
-03_Research/Processed_*ata/
+# PDF de la bibliographie (Zotero)
+01_Literature/**/*.pdf
 
-############################*######
-# ZOTERO PDFs
-#############*#####################
+# Privé et hors repo
+00_Admin/
+06_Archive/
+07_Backups/
+08_Personal/
 
-02_Literatu*e/Papers_PDF/
+**/.obsidian/plugins/**
+
+# Secrets
+.env
+*.key
+*.pem
+secrets.*
+
+# Caches et build
+.cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# Données et sorties lourdes
+*.tif
+*.tiff
+*.shp
+*.gpkg
+*.parquet
+*.npy
+*.npz
+*.h5
+*.pkl
+
+# Archives
+*.zip
+*.7z
+
+# Éditeur / système
+.DS_Store
+*.swp
+*~
+.idea/
